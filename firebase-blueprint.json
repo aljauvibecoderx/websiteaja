@@ -1,0 +1,105 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Public and private user information",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "photoURL": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "currency": { "type": "string", "default": "IDR" }
+      },
+      "required": ["displayName", "email", "createdAt"]
+    },
+    "Transaction": {
+      "title": "Financial Transaction",
+      "description": "Record of income or expense",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "amount": { "type": "number" },
+        "category": { "type": "string", "enum": ["Food", "Transport", "Shopping", "Bills", "Others", "Income"] },
+        "type": { "type": "string", "enum": ["income", "expense"] },
+        "description": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "rawInput": { "type": "string", "description": "The original text used to create this record" }
+      },
+      "required": ["userId", "amount", "category", "type", "date"]
+    },
+    "Budget": {
+      "title": "Monthly Budget",
+      "description": "User defined or AI generated budget limit per category",
+      "type": "object",
+      "properties": {
+        "category": { "type": "string" },
+        "limit": { "type": "number" },
+        "month": { "type": "string", "description": "Format YYYY-MM" }
+      },
+      "required": ["category", "limit", "month"]
+    },
+    "ChatMessage": {
+      "title": "Chat Message",
+      "description": "Conversation history record",
+      "type": "object",
+      "properties": {
+        "text": { "type": "string" },
+        "sender": { "type": "string", "enum": ["user", "ai"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["text", "sender", "createdAt"]
+    },
+    "MicroGoal": {
+      "title": "Micro Goal",
+      "description": "Short-term financial target",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "targetAmount": { "type": "number" },
+        "currentAmount": { "type": "number", "default": 0 },
+        "category": { "type": "string" },
+        "deadline": { "type": "string", "format": "date-time" },
+        "isCompleted": { "type": "boolean", "default": false },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "targetAmount", "createdAt"]
+    },
+    "Onboarding": {
+      "title": "Onboarding State",
+      "description": "Tracks if a user has completed the onboarding tour",
+      "type": "object",
+      "properties": {
+        "completed": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["completed"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Main user document"
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "User's financial tracking history"
+    },
+    "/users/{userId}/budgets/{budgetId}": {
+      "schema": "Budget",
+      "description": "Monthly budget settings"
+    },
+    "/users/{userId}/chat_messages/{messageId}": {
+      "schema": "ChatMessage",
+      "description": "Chat history for the user"
+    },
+    "/users/{userId}/goals/{goalId}": {
+      "schema": "MicroGoal",
+      "description": "User's financial goals"
+    },
+    "/users/{userId}/onboarding/{id}": {
+      "schema": "Onboarding",
+      "description": "User onboarding status"
+    }
+  }
+}

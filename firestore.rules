@@ -1,0 +1,130 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- User Validation ---
+    function isValidUser(data) {
+      return data.keys().hasAll(['displayName', 'email', 'createdAt']) &&
+             data.displayName is string && data.displayName.size() <= 100 &&
+             data.email is string && data.email.size() <= 100 &&
+             data.createdAt is timestamp;
+    }
+
+    // --- Transaction Validation ---
+    function isValidTransaction(data) {
+      return data.keys().hasAll(['userId', 'amount', 'category', 'type', 'date']) &&
+             data.userId == request.auth.uid &&
+             data.amount is number && data.amount >= 0 &&
+             data.category is string && data.category.size() <= 100 &&
+             data.type in ['income', 'expense'] &&
+             data.date is timestamp &&
+             (data.get('description', '') is string && data.get('description', '').size() <= 1000) &&
+             (data.get('rawInput', '') is string && data.get('rawInput', '').size() <= 2000);
+    }
+
+    function isValidBudget(data) {
+      return data.keys().hasAll(['category', 'limit', 'month']) &&
+             data.category is string &&
+             data.limit is number && data.limit >= 0 &&
+             data.month is string && data.month.size() <= 20;
+    }
+
+    function isValidOnboarding(data) {
+      return data.keys().hasAll(['completed']) && 
+             data.completed is bool &&
+             (data.get('updatedAt', request.time) is timestamp);
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['text', 'sender', 'createdAt']) &&
+             data.text is string && data.text.size() <= 2000 &&
+             data.sender in ['user', 'ai'] &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidMicroGoal(data) {
+      return data.keys().hasAll(['title', 'targetAmount', 'createdAt']) &&
+             data.title is string && data.title.size() <= 200 &&
+             data.targetAmount is number && data.targetAmount > 0 &&
+             data.createdAt is timestamp &&
+             (data.get('currentAmount', 0) is number) &&
+             (data.get('isCompleted', false) is bool) &&
+             (data.get('category', '') is string);
+    }
+
+    // --- Routes ---
+
+    // User Profile
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(incoming());
+      allow update: if isOwner(userId) && isValidUser(incoming()) && 
+                    incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'currency']);
+    }
+
+    // User Transactions
+    match /users/{userId}/transactions/{transactionId} {
+      allow list, get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidTransaction(incoming());
+      allow update: if isOwner(userId) && isValidTransaction(incoming()) &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['amount', 'category', 'type', 'description', 'date']);
+      allow delete: if isOwner(userId);
+    }
+
+    // User Budgets
+    match /users/{userId}/budgets/{budgetId} {
+      allow list, get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidBudget(incoming());
+      allow update: if isOwner(userId) && isValidBudget(incoming()) &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['limit']);
+      allow delete: if isOwner(userId);
+    }
+
+    // User Chat Messages
+    match /users/{userId}/chat_messages/{messageId} {
+      allow list, get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidChatMessage(incoming());
+      allow delete: if isOwner(userId);
+    }
+
+    // User Goals
+    match /users/{userId}/goals/{goalId} {
+      allow list, get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidMicroGoal(incoming());
+      allow update: if isOwner(userId) && isValidMicroGoal(incoming()) &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['currentAmount', 'isCompleted', 'title', 'targetAmount', 'deadline', 'category']);
+      allow delete: if isOwner(userId);
+    }
+
+    // User Onboarding
+    match /users/{userId}/onboarding/{id} {
+      allow read, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId) && isValidOnboarding(incoming());
+    }
+  }
+}
